@@ -1,0 +1,286 @@
+version: '3.9'
+
+services:
+  # ============================================================
+  # SHARED SERVICES - NGINX REVERSE PROXY
+  # ============================================================
+  nginx:
+    build:
+      context: ./shared-services/nginx
+      dockerfile: Dockerfile
+    container_name: nginx-proxy
+    ports:
+      - "${NGINX_PORT}:80"
+      - "${NGINX_SSL_PORT}:443"
+    volumes:
+      - ./shared-services/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./shared-services/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./projects:/mnt/projects:ro
+      - ./logs/nginx:/var/log/nginx
+    depends_on:
+      - php74-fpm
+      - php81-fpm
+      - php83-fpm
+      - phpmyadmin
+    networks:
+      - app-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ============================================================
+  # PHPMYADMIN
+  # ============================================================
+  phpmyadmin:
+    build:
+      context: ./shared-services/phpmyadmin
+      dockerfile: Dockerfile
+    container_name: phpmyadmin-admin
+    environment:
+      PMA_HOST: mysql8
+      PMA_PORT: 3306
+      PMA_USER: root
+      PMA_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      PMA_ARBITRARY: 1
+      UPLOAD_LIMIT: 300M
+      MEMORY_LIMIT: 256M
+      BLOWFISH_SECRET: ${BLOWFISH_SECRET}
+    volumes:
+      - ./shared-services/phpmyadmin/config.inc.php:/etc/phpmyadmin/config.inc.php:ro
+      - phpmyadmin-sessions:/sessions
+    networks:
+      - app-network
+    depends_on:
+      - mysql8
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ============================================================
+  # PHP ENVIRONMENTS
+  # ============================================================
+  php74-fpm:
+    build:
+      context: ./environments/php74-laravel8
+      dockerfile: Dockerfile
+    container_name: php74-fpm
+    user: www-data
+    environment:
+      PHP_VERSION: 7.4
+      COMPOSER_VERSION: 2
+      PHP_MEMORY_LIMIT: 256M
+      PHP_MAX_EXECUTION_TIME: 300
+    volumes:
+      - ./environments/php74-laravel8/config/php.ini:/usr/local/etc/php/conf.d/custom.ini:ro
+      - ./environments/php74-laravel8/config/supervisord.conf:/etc/supervisor/conf.d/supervisord.conf:ro
+      - ./projects:/mnt/projects:cached
+      - ./logs/php:/var/log/php
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      - mysql8
+      - redis7
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  php81-fpm:
+    build:
+      context: ./environments/php81-laravel9
+      dockerfile: Dockerfile
+    container_name: php81-fpm
+    user: www-data
+    environment:
+      PHP_VERSION: 8.1
+      COMPOSER_VERSION: 2
+      PHP_MEMORY_LIMIT: 256M
+      PHP_MAX_EXECUTION_TIME: 300
+    volumes:
+      - ./environments/php81-laravel9/config/php.ini:/usr/local/etc/php/conf.d/custom.ini:ro
+      - ./environments/php81-laravel9/config/supervisord.conf:/etc/supervisor/conf.d/supervisord.conf:ro
+      - ./projects:/mnt/projects:cached
+      - ./logs/php:/var/log/php
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      - mysql8
+      - redis7
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  php83-fpm:
+    build:
+      context: ./environments/php83-laravel10
+      dockerfile: Dockerfile
+    container_name: php83-fpm
+    user: www-data
+    environment:
+      PHP_VERSION: 8.3
+      COMPOSER_VERSION: 2
+      PHP_MEMORY_LIMIT: 256M
+      PHP_MAX_EXECUTION_TIME: 300
+    volumes:
+      - ./environments/php83-laravel10/config/php.ini:/usr/local/etc/php/conf.d/custom.ini:ro
+      - ./environments/php83-laravel10/config/supervisord.conf:/etc/supervisor/conf.d/supervisord.conf:ro
+      - ./projects:/mnt/projects:cached
+      - ./logs/php:/var/log/php
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      - mysql8
+      - redis7
+      - mongodb6
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ============================================================
+  # NODE BUILD ENVIRONMENTS
+  # ============================================================
+  node14-build:
+    build:
+      context: ./environments/node14
+      dockerfile: Dockerfile
+    container_name: node14-build
+    volumes:
+      - ./environments/node14/config/.npmrc:/root/.npmrc:ro
+      - ./projects:/mnt/projects:cached
+    networks:
+      - app-network
+    command: ["tail", "-f", "/dev/null"]
+    restart: unless-stopped
+
+  node18-build:
+    build:
+      context: ./environments/node18
+      dockerfile: Dockerfile
+    container_name: node18-build
+    volumes:
+      - ./environments/node18/config/.npmrc:/root/.npmrc:ro
+      - ./projects:/mnt/projects:cached
+    networks:
+      - app-network
+    command: ["tail", "-f", "/dev/null"]
+    restart: unless-stopped
+
+  node20-build:
+    build:
+      context: ./environments/node20
+      dockerfile: Dockerfile
+    container_name: node20-build
+    volumes:
+      - ./environments/node20/config/.npmrc:/root/.npmrc:ro
+      - ./projects:/mnt/projects:cached
+    networks:
+      - app-network
+    command: ["tail", "-f", "/dev/null"]
+    restart: unless-stopped
+
+  # ============================================================
+  # DATABASES
+  # ============================================================
+  mysql8:
+    build:
+      context: ./environments/databases/mysql8
+      dockerfile: Dockerfile
+    container_name: mysql8-db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_ROOT_HOST: '%'
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./environments/databases/mysql8/config/my.cnf:/etc/mysql/conf.d/custom.cnf:ro
+      - ./environments/databases/mysql8/config/init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
+      - ./environments/databases/mysql8/config/init-users.sql:/docker-entrypoint-initdb.d/02-init-users.sql:ro
+      - ./logs/mysql:/var/log/mysql
+    networks:
+      - app-network
+    ports:
+      - "${MYSQL_PORT}:3306"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  mongodb6:
+    build:
+      context: ./environments/databases/mongodb6
+      dockerfile: Dockerfile
+    container_name: mongodb6-db
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+    volumes:
+      - mongodb-data:/data/db
+      - ./environments/databases/mongodb6/config/mongod.conf:/etc/mongod.conf:ro
+      - ./environments/databases/mongodb6/config/init-databases.js:/docker-entrypoint-initdb.d/01-init-databases.js:ro
+      - ./logs/mongodb:/var/log/mongodb
+    networks:
+      - app-network
+    ports:
+      - "${MONGO_PORT}:27017"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis7:
+    build:
+      context: ./environments/databases/redis7
+      dockerfile: Dockerfile
+    container_name: redis7-cache
+    volumes:
+      - redis-data:/data
+      - ./environments/databases/redis7/config/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    networks:
+      - app-network
+    ports:
+      - "${REDIS_PORT}:6379"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+# ============================================================
+# NETWORKS
+# ============================================================
+networks:
+  app-network:
+    driver: bridge
+
+# ============================================================
+# VOLUMES
+# ============================================================
+volumes:
+  mysql-data:
+    driver: local
+  mongodb-data:
+    driver: local
+  redis-data:
+    driver: local
+  phpmyadmin-sessions:
+    driver: local

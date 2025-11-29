@@ -1,0 +1,34 @@
+version: '3.9'
+
+services:
+  nginx:
+    environment:
+      NGINX_ENVIRONMENT: production
+    restart: always
+
+  php74-fpm:
+    environment:
+      APP_DEBUG: 'false'
+      PHP_DISPLAY_ERRORS: 'Off'
+    restart: always
+
+  php81-fpm:
+    environment:
+      APP_DEBUG: 'false'
+      PHP_DISPLAY_ERRORS: 'Off'
+    restart: always
+
+  php83-fpm:
+    environment:
+      APP_DEBUG: 'false'
+      PHP_DISPLAY_ERRORS: 'Off'
+    restart: always
+
+  mysql8:
+    restart: always
+
+  mongodb6:
+    restart: always
+
+  redis7:
+    restart: always

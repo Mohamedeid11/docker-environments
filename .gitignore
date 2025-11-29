@@ -1,0 +1,29 @@
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Docker volumes
+volumes/mysql-data/*
+volumes/mongodb-data/*
+volumes/redis-data/*
+volumes/phpmyadmin-sessions/*
+
+# Logs
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Backups
+backups/
+*.sql.gz
+*.tar.gz
